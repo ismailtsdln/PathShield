@@ -188,6 +188,228 @@ class TestCICDIntegration:
         assert "iam" in endpoints
 
 
+class TestLambdaPlugin:
+    """Tests for Lambda service plugin."""
+
+    def test_lambda_plugin_initialization(self):
+        from pathshield.services.lambda_service import LambdaServicePlugin
+        assert LambdaServicePlugin.name == "lambda"
+        assert LambdaServicePlugin.version == "1.0.0"
+
+    def test_lambda_plugin_dependencies(self):
+        from pathshield.services.lambda_service import LambdaServicePlugin
+        assert "lambda:ListFunctions" in LambdaServicePlugin.dependencies
+
+
+class TestS3Plugin:
+    """Tests for S3 service plugin."""
+
+    def test_s3_plugin_initialization(self):
+        from pathshield.services.s3 import S3ServicePlugin
+        assert S3ServicePlugin.name == "s3"
+        assert S3ServicePlugin.version == "1.0.0"
+
+    def test_s3_plugin_dependencies(self):
+        from pathshield.services.s3 import S3ServicePlugin
+        assert "s3:ListAllMyBuckets" in S3ServicePlugin.dependencies
+
+    def test_s3_sensitive_patterns(self):
+        from pathshield.services.s3 import S3ServicePlugin
+        assert "backup" in S3ServicePlugin.SENSITIVE_BUCKET_PATTERNS
+        assert "secret" in S3ServicePlugin.SENSITIVE_BUCKET_PATTERNS
+
+
+class TestKMSPlugin:
+    """Tests for KMS service plugin."""
+
+    def test_kms_plugin_initialization(self):
+        from pathshield.services.kms import KMSServicePlugin
+        assert KMSServicePlugin.name == "kms"
+        assert KMSServicePlugin.version == "1.0.0"
+
+    def test_kms_plugin_dependencies(self):
+        from pathshield.services.kms import KMSServicePlugin
+        assert "kms:ListKeys" in KMSServicePlugin.dependencies
+
+    def test_kms_dangerous_permissions(self):
+        from pathshield.services.kms import KMSServicePlugin
+        assert "kms:Decrypt" in KMSServicePlugin.DANGEROUS_PERMISSIONS
+        assert "kms:PutKeyPolicy" in KMSServicePlugin.DANGEROUS_PERMISSIONS
+
+
+class TestAWSSession:
+    """Tests for AWS session management."""
+
+    def test_rate_limiter_initialization(self):
+        from pathshield.aws.session import AWSRateLimiter
+        limiter = AWSRateLimiter()
+        assert limiter.initial_delay == 1.0
+        assert limiter.max_delay == 60.0
+
+    def test_rate_limiter_backoff(self):
+        from pathshield.aws.session import AWSRateLimiter
+        limiter = AWSRateLimiter(initial_delay=1.0)
+        initial = limiter.current_delay
+        limiter.backoff()
+        assert limiter.current_delay > initial
+
+    def test_rate_limiter_reset(self):
+        from pathshield.aws.session import AWSRateLimiter
+        limiter = AWSRateLimiter(initial_delay=1.0)
+        limiter.backoff()
+        limiter.reset()
+        assert limiter.current_delay == limiter.initial_delay
+
+    def test_aws_resource_creation(self):
+        from pathshield.aws.session import AWSResource
+        resource = AWSResource(
+            resource_type="ec2:instance",
+            resource_id="i-123456",
+            arn="arn:aws:ec2:us-east-1:123456789012:instance/i-123456",
+            metadata={"state": "running"}
+        )
+        assert resource.resource_type == "ec2:instance"
+        assert resource.resource_id == "i-123456"
+        assert resource.metadata["state"] == "running"
+
+
+class TestEscalationPath:
+    """Tests for EscalationPath."""
+
+    def test_escalation_path_creation(self):
+        from pathshield.iam.analyzer import EscalationPath, IAMPrincipal, PrincipalType
+
+        source = IAMPrincipal(
+            name="test-user",
+            arn="arn:aws:iam::123456789012:user/test-user",
+            principal_type=PrincipalType.USER,
+        )
+        target = IAMPrincipal(
+            name="admin-role",
+            arn="arn:aws:iam::123456789012:role/admin-role",
+            principal_type=PrincipalType.ROLE,
+        )
+
+        path = EscalationPath(
+            source=source,
+            target=target,
+            path=[],
+            technique="PassRole Attack",
+            severity="critical",
+            description="Test escalation path"
+        )
+
+        assert path.source == source
+        assert path.target == target
+        assert path.severity == "critical"
+        assert path.technique == "PassRole Attack"
+
+
+class TestAdvancedOutputFormatters:
+    """Advanced tests for output formatters."""
+
+    def test_cli_formatter_with_paths(self):
+        from pathshield.output.base import CLIOutputFormatter
+        from pathshield.iam.analyzer import (
+            IAMGraph, IAMPrincipal, PrincipalType, EscalationPath
+        )
+
+        formatter = CLIOutputFormatter(verbose=True)
+        graph = IAMGraph()
+
+        source = IAMPrincipal(
+            name="test-user",
+            arn="arn:aws:iam::123:user/test-user",
+            principal_type=PrincipalType.USER,
+        )
+        target = IAMPrincipal(
+            name="admin-role",
+            arn="arn:aws:iam::123:role/admin-role",
+            principal_type=PrincipalType.ROLE,
+        )
+
+        graph.add_node(source)
+        graph.add_node(target)
+
+        path = EscalationPath(
+            source=source,
+            target=target,
+            path=[],
+            technique="Test Technique",
+            severity="high",
+            description="Test description"
+        )
+
+        output = formatter.format(graph, [path])
+        assert "test-user" in output
+        assert "admin-role" in output
+        assert "Test Technique" in output
+
+    def test_json_formatter_structure(self):
+        from pathshield.output.base import JSONOutputFormatter
+        from pathshield.iam.analyzer import IAMGraph
+        import json
+
+        formatter = JSONOutputFormatter(pretty=True)
+        graph = IAMGraph()
+
+        output = formatter.format(graph, [])
+        parsed = json.loads(output)
+
+        assert "scan_metadata" in parsed
+        assert "graph_summary" in parsed
+        assert "escalation_paths" in parsed
+        assert "timestamp" in parsed["scan_metadata"]
+
+    def test_html_formatter_output(self):
+        from pathshield.output.base import HTMLOutputFormatter
+        from pathshield.iam.analyzer import IAMGraph
+
+        formatter = HTMLOutputFormatter()
+        graph = IAMGraph()
+
+        output = formatter.format(graph, [])
+        assert "<!DOCTYPE html>" in output
+        assert "PathShield Security Report" in output
+        assert "Total Principals" in output
+
+    def test_sarif_formatter_rules(self):
+        from pathshield.output.base import SARIFOutputFormatter
+        from pathshield.iam.analyzer import IAMGraph
+        import json
+
+        formatter = SARIFOutputFormatter()
+        graph = IAMGraph()
+
+        output = formatter.format(graph, [])
+        parsed = json.loads(output)
+
+        assert parsed["version"] == "2.1.0"
+        assert "runs" in parsed
+        assert len(parsed["runs"]) > 0
+        assert "tool" in parsed["runs"][0]
+
+
+class TestConfigurationManagement:
+    """Additional configuration tests."""
+
+    def test_env_override_function(self):
+        from pathshield.config import get_env_override
+        import os
+
+        os.environ["PATHSHIELD_AWS_PROFILE"] = "test-profile"
+        value = get_env_override("aws.profile")
+        assert value == "test-profile"
+        del os.environ["PATHSHIELD_AWS_PROFILE"]
+
+    def test_analysis_config_defaults(self):
+        from pathshield.config import AnalysisConfig
+        config = AnalysisConfig()
+        assert "ec2" in config.services
+        assert "lambda" in config.services
+        assert config.depth == 3
+        assert config.include_metadata is True
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
-
