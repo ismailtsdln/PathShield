@@ -4,22 +4,23 @@
 aws:
   profile: "default"
   region: "us-east-1"
+  # Optional: Assume a role for scanning
   role_arn: null
+  # Optional: MFA serial for session token
   mfa_serial: null
   session_duration: 3600
-  endpoint_url: null
 
 # Logging Configuration
 logging:
   level: "INFO"  # DEBUG, INFO, WARNING, ERROR
   format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-  file: "pathshield.log"
+  file: null  # Optional: path to log file
   verbose: false
 
 # Output Configuration
 output:
   format: "cli"  # cli, json, sarif, html
-  output_file: null
+  output_file: null  # Optional: path to output file
   verbose: false
 
 # Analysis Configuration
@@ -31,6 +32,6 @@ analysis:
     - kms
     - rds
     - iam
-  depth: 3  # Graph traversal depth
-  include_metadata: true
+  depth: 3  # Graph traversal depth for escalation path analysis
+  include_metadata: true  # Include detailed metadata in output
 

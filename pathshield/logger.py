@@ -2,11 +2,8 @@
 
 import logging
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
-
-from rich.logging import RichHandler
 
 from pathshield.config import LoggingConfig, PathShieldConfig
 
@@ -33,11 +30,8 @@ def setup_logging(config: PathShieldConfig) -> logging.Logger:
     # Clear existing handlers
     root_logger.handlers.clear()
 
-    # Add rich console handler
-    console_handler = RichHandler(
-        rich_tracebacks=True,
-        tracebacks_show_locals=True,
-    )
+    # Add console handler
+    console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(log_level)
     console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
@@ -46,30 +40,10 @@ def setup_logging(config: PathShieldConfig) -> logging.Logger:
     if config.logging.file:
         log_file = Path(config.logging.file)
         log_file.parent.mkdir(parents=True, exist_ok=True)
-
-        # Create a file handler with rotation support
-        try:
-            from logging.handlers import RotatingFileHandler
-
-            file_handler = RotatingFileHandler(
-                log_file,
-                maxBytes=10 * 1024 * 1024,  # 10MB
-                backupCount=5,
-            )
-        except ImportError:
-            # Fallback to basic file handler
-            file_handler = logging.FileHandler(log_file)
-
+        file_handler = logging.FileHandler(log_file)
         file_handler.setLevel(log_level)
         file_handler.setFormatter(formatter)
         root_logger.addHandler(file_handler)
-
-    # Set verbose mode if enabled
-    if config.logging.verbose:
-        # Increase verbosity for all loggers
-        logging.getLogger("boto3").setLevel(logging.WARNING)
-        logging.getLogger("botocore").setLevel(logging.WARNING)
-        logging.getLogger("urllib3").setLevel(logging.WARNING)
 
     return root_logger
 

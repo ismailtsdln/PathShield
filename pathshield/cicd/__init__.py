@@ -1,18 +1,16 @@
-"""CI/CD integration module for PathShield."""
+"""CI/CD Integration module for PathShield."""
 
 from pathshield.cicd.integration import (
-    TerraformAnalyzer,
+    TerraformPlanParser,
     CloudFormationAnalyzer,
-    GitHubActions,
-    terraform_scan,
-    cloudformation_scan,
+    GitHubActionsGenerator,
+    LocalStackIntegration,
 )
 
 __all__ = [
-    "TerraformAnalyzer",
+    "TerraformPlanParser",
     "CloudFormationAnalyzer",
-    "GitHubActions",
-    "terraform_scan",
-    "cloudformation_scan",
+    "GitHubActionsGenerator",
+    "LocalStackIntegration",
 ]
 

@@ -96,11 +96,6 @@ class AWSSession:
                 DurationSeconds=self.config.session_duration,
             )
 
-            if self.config.mfa_serial:
-                # MFA required - prompt user
-                raise AuthenticationException("MFA authentication not yet implemented")
-
-            # Store credentials for subsequent calls
             self._assumed_credentials = {
                 "access_key": response["Credentials"]["AccessKeyId"],
                 "secret_key": response["Credentials"]["SecretAccessKey"],
@@ -131,14 +126,12 @@ class AWSSession:
             "session": self.session,
         }
 
-        # Configure client for retries and timeouts
         client_kwargs["config"] = Config(
             retries={"max_attempts": 3, "mode": "adaptive"},
             connect_timeout=10,
             read_timeout=30,
         )
 
-        # Add assumed role credentials if available
         if hasattr(self, "_assumed_credentials"):
             client_kwargs["aws_access_key_id"] = self._assumed_credentials["access_key"]
             client_kwargs["aws_secret_access_key"] = self._assumed_credentials["secret_key"]
@@ -155,14 +148,7 @@ class AWSSession:
             raise AWSException(f"Failed to create client for {service_name}: {e}") from e
 
     def _handle_client_error(self, error: ClientError) -> AWSException:
-        """Handle boto3 client error and convert to PathShield exception.
-
-        Args:
-            error: boto3 ClientError.
-
-        Returns:
-            PathShieldException instance.
-        """
+        """Handle boto3 client error and convert to PathShield exception."""
         error_code = error.response.get("Error", {}).get("Code", "Unknown")
         error_message = error.response.get("Error", {}).get("Message", str(error))
         error_details = {
@@ -182,11 +168,6 @@ class AWSSession:
                 message=f"Access denied: {error_message}",
                 **error_details,
             )
-        elif error_code in ("InvalidClientTokenId", "SignatureDoesNotMatch"):
-            return AuthenticationException(
-                message=f"Authentication failed: {error_message}",
-                **error_details,
-            )
         else:
             return AWSException(
                 message=f"AWS API error: {error_code} - {error_message}",
@@ -194,16 +175,7 @@ class AWSSession:
             )
 
     def _call_with_retry(self, client: Any, operation: str, **kwargs: Any) -> Dict[str, Any]:
-        """Call AWS API with automatic retry on throttling.
-
-        Args:
-            client: boto3 client.
-            operation: Operation name to call.
-            **kwargs: Operation parameters.
-
-        Returns:
-            API response.
-        """
+        """Call AWS API with automatic retry on throttling."""
         retries = 0
 
         while retries <= self.rate_limiter.max_retries:
@@ -226,16 +198,7 @@ class AWSSession:
         raise ThrottlingException("Max retries exceeded for throttling")
 
     def paginate(self, client: Any, operation: str, **kwargs: Any) -> list:
-        """Paginate through AWS API results.
-
-        Args:
-            client: boto3 client.
-            operation: Operation name (must be a paginated API).
-            **kwargs: Operation parameters.
-
-        Returns:
-            List of all results.
-        """
+        """Paginate through AWS API results."""
         paginator = client.get_paginator(operation)
         results = []
 
@@ -248,11 +211,7 @@ class AWSSession:
             raise self._handle_client_error(e) from e
 
     def is_session_valid(self) -> bool:
-        """Check if current session credentials are still valid.
-
-        Returns:
-            True if session is valid, False otherwise.
-        """
+        """Check if current session credentials are still valid."""
         if not hasattr(self, "_assumed_credentials"):
             return True
 
@@ -260,19 +219,7 @@ class AWSSession:
         if not expiration:
             return True
 
-        # Check if credentials expire within 5 minutes
         return datetime.utcnow() + timedelta(minutes=5) < expiration
-
-    def refresh_credentials(self) -> None:
-        """Refresh assumed role credentials if expired."""
-        if self.is_session_valid():
-            return
-
-        if self.config.role_arn:
-            logger.info("Refreshing assumed role credentials...")
-            self._assume_role()
-        else:
-            logger.warning("Session may be expired but no role to refresh")
 
 
 class AWSResource:

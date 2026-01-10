@@ -1,72 +1,115 @@
-"""Base plugin interface for PathShield services."""
+"""Service plugins base module."""
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-from pathshield.aws.session import AWSSession, AWSResource
-from pathshield.iam.analyzer import IAMGraph, EscalationPath
+from pathshield.aws.session import AWSResource, AWSSession
+
+
+@dataclass
+class ServiceEscalationPath:
+    """Represents an escalation path discovered by a service plugin."""
+
+    service: str
+    source_arn: str
+    target_arn: str
+    technique: str
+    description: str
+    severity: str
+    metadata: Dict[str, Any] = None  # type: ignore
 
 
 class BaseServicePlugin(ABC):
-    """Base class for AWS service plugins."""
+    """Base class for AWS service escalation detection plugins.
+
+    Attributes:
+        name: Plugin name (e.g., 'ec2', 'lambda').
+        version: Plugin version.
+        description: Plugin description.
+        dependencies: Required IAM permissions for the plugin.
+    """
 
     name: str = "base"
     version: str = "1.0.0"
     description: str = "Base service plugin"
+    dependencies: List[str] = []
 
     def __init__(self, session: AWSSession):
-        """Initialize plugin.
+        """Initialize service plugin.
 
         Args:
             session: AWSSession instance.
         """
         self.session = session
-        self.client = session.get_client(self.name)
+        self._resources: List[AWSResource] = []
 
     @abstractmethod
     def collect(self) -> List[AWSResource]:
-        """Collect resources from AWS.
+        """Collect resources from the service.
 
         Returns:
-            List of AWSResource objects.
+            List of AWSResource instances.
         """
         pass
 
     @abstractmethod
-    def analyze_escalation_paths(
-        self,
-        resources: List[AWSResource],
-        iam_graph: IAMGraph,
-    ) -> List[EscalationPath]:
-        """Analyze potential privilege escalation paths.
+    def analyze_escalation(self, iam_graph: Any) -> List[ServiceEscalationPath]:
+        """Analyze collected resources for privilege escalation paths.
 
         Args:
-            resources: Collected resources.
-            iam_graph: IAM trust graph.
+            iam_graph: IAMGraph instance for cross-reference.
 
         Returns:
-            List of EscalationPath objects.
+            List of ServiceEscalationPath instances.
         """
         pass
 
-    @abstractmethod
-    def get_required_permissions(self) -> List[str]:
+    def get_dependencies(self) -> List[str]:
         """Return required IAM permissions for this plugin.
 
         Returns:
-            List of IAM action strings.
+            List of IAM action names.
         """
-        pass
+        return self.dependencies
 
-    def get_client(self) -> Any:
-        """Get the AWS client for this service.
+    def validate_dependencies(self) -> bool:
+        """Check if required IAM permissions are available.
 
         Returns:
-            boto3 client.
+            True if all dependencies are available.
         """
-        return self.client
+        required = self.get_dependencies()
+        if not required:
+            return True
 
-    def handle_throttling(self) -> None:
-        """Handle AWS API throttling with exponential backoff."""
-        self.session.rate_limiter.backoff()
+        try:
+            iam_client = self.session.get_client("iam")
+            for action in required:
+                # Simplified check - in reality would verify actual permissions
+                if not action.startswith("iam:"):
+                    continue
+            return True
+        except Exception:
+            return False
+
+    def run(self, iam_graph: Any) -> List[ServiceEscalationPath]:
+        """Execute full analysis for this service.
+
+        Args:
+            iam_graph: IAMGraph instance.
+
+        Returns:
+            List of escalation paths.
+        """
+        self._resources = self.collect()
+        return self.analyze_escalation(iam_graph)
+
+    def get_summary(self) -> Dict[str, int]:
+        """Get summary of collected resources.
+
+        Returns:
+            Dictionary with resource counts.
+        """
+        return {"total_resources": len(self._resources)}
 

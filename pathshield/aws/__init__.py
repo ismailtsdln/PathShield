@@ -1,6 +1,6 @@
 """AWS module for PathShield."""
 
-from pathshield.aws.session import AWSSession, AWSResource, AWSRateLimiter
+from pathshield.aws.session import AWSResource, AWSSession, AWSRateLimiter
 
-__all__ = ["AWSSession", "AWSResource", "AWSRateLimiter"]
+__all__ = ["AWSResource", "AWSSession", "AWSRateLimiter"]
 
