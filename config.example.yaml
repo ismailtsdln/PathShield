@@ -1,0 +1,258 @@
+# PathShield Configuration File
+# =============================
+# This is an example configuration file for PathShield.
+# Copy this file to 'config.yaml' and customize it for your environment.
+
+# AWS Configuration
+# -----------------
+# Settings for AWS authentication and API access
+aws:
+  # AWS profile name from ~/.aws/credentials
+  # Default: "default"
+  profile: "default"
+
+  # AWS region to scan
+  # Default: "us-east-1"
+  # Examples: us-east-1, eu-west-1, ap-southeast-1
+  region: "us-east-1"
+
+  # Optional: IAM role ARN to assume for scanning
+  # Useful when you need to assume a role in another account
+  # Default: null
+  # Example: "arn:aws:iam::123456789012:role/PathShieldScanRole"
+  role_arn: null
+
+  # Optional: MFA device serial number
+  # Required if the role or user requires MFA
+  # Default: null
+  # Example: "arn:aws:iam::123456789012:mfa/username"
+  mfa_serial: null
+
+  # Duration in seconds for assumed role sessions
+  # Default: 3600 (1 hour)
+  # Range: 900-43200 (15 minutes to 12 hours)
+  session_duration: 3600
+
+  # Optional: Custom endpoint URL for AWS services
+  # Useful for LocalStack testing or VPC endpoints
+  # Default: null
+  # Example: "http://localhost:4566" (LocalStack)
+  endpoint_url: null
+
+# Logging Configuration
+# ---------------------
+# Control logging behavior and output
+logging:
+  # Logging level
+  # Options: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  # Default: "INFO"
+  level: "INFO"
+
+  # Log message format
+  # Uses Python logging format strings
+  # Default: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+  # Optional: Log file path
+  # If specified, logs will be written to this file in addition to console
+  # Default: null (console only)
+  # Example: "/var/log/pathshield/scan.log"
+  file: null
+
+  # Enable verbose output
+  # When true, additional debug information is displayed
+  # Default: false
+  verbose: false
+
+# Output Configuration
+# --------------------
+# Control scan result output format and destination
+output:
+  # Output format
+  # Options:
+  #   - cli: Rich formatted console output (default)
+  #   - json: Structured JSON format
+  #   - sarif: SARIF 2.1.0 for CI/CD integration
+  #   - html: Interactive HTML dashboard
+  # Default: "cli"
+  format: "cli"
+
+  # Optional: Output file path
+  # If specified, results will be written to this file
+  # Default: null (stdout)
+  # Examples:
+  #   - "results.json" (for JSON format)
+  #   - "results.sarif" (for SARIF format)
+  #   - "dashboard.html" (for HTML format)
+  output_file: null
+
+  # Enable verbose output in results
+  # Shows additional details like full permission lists and policy documents
+  # Default: false
+  verbose: false
+
+# Analysis Configuration
+# ----------------------
+# Control which services to scan and analysis depth
+analysis:
+  # AWS services to analyze
+  # Available services:
+  #   - ec2: EC2 instances and instance profiles
+  #   - lambda: Lambda functions and execution roles
+  #   - s3: S3 buckets, policies, and ACLs
+  #   - kms: KMS encryption keys and grants
+  #   - rds: RDS databases and snapshots
+  #   - iam: IAM users, roles, and policies (always included)
+  # Default: ["ec2", "lambda", "s3", "kms", "rds", "iam"]
+  services:
+    - ec2
+    - lambda
+    - s3
+    - kms
+    - rds
+    - iam
+
+  # Maximum depth for graph traversal when finding escalation paths
+  # Higher values find more complex paths but take longer to compute
+  # Range: 1-10
+  # Default: 3
+  # Recommendations:
+  #   - 1-2: Quick scans, direct escalations only
+  #   - 3-5: Balanced (recommended)
+  #   - 6-10: Deep analysis, may be slow on large environments
+  depth: 3
+
+  # Include detailed metadata in results
+  # When true, includes timestamps, resource tags, and other metadata
+  # Default: true
+  include_metadata: true
+
+# Example Configurations for Different Use Cases
+# ===============================================
+
+# Development Environment
+# -----------------------
+# Uncomment and customize for local development
+# aws:
+#   profile: "dev"
+#   region: "us-west-2"
+#   endpoint_url: "http://localhost:4566"  # LocalStack
+# logging:
+#   level: "DEBUG"
+#   verbose: true
+# output:
+#   format: "cli"
+#   verbose: true
+
+# Production Scanning
+# -------------------
+# Uncomment and customize for production scans
+# aws:
+#   profile: "production"
+#   region: "us-east-1"
+#   role_arn: "arn:aws:iam::123456789012:role/PathShieldProdScanRole"
+# logging:
+#   level: "INFO"
+#   file: "/var/log/pathshield/production-scan.log"
+# output:
+#   format: "json"
+#   output_file: "/var/pathshield/results/scan-{timestamp}.json"
+# analysis:
+#   services: ["iam", "ec2", "lambda", "s3", "kms"]
+#   depth: 5
+
+# CI/CD Pipeline
+# --------------
+# Uncomment and customize for CI/CD integration
+# aws:
+#   profile: "ci-scanner"
+#   region: "us-east-1"
+# logging:
+#   level: "WARNING"
+# output:
+#   format: "sarif"
+#   output_file: "results.sarif"
+# analysis:
+#   services: ["iam", "lambda", "s3"]
+#   depth: 3
+
+# Multi-Account Scanning
+# ----------------------
+# Use role assumption for scanning multiple accounts
+# aws:
+#   profile: "organization-admin"
+#   region: "us-east-1"
+#   role_arn: "arn:aws:iam::999999999999:role/OrganizationAccountAccessRole"
+#   session_duration: 7200  # 2 hours
+# logging:
+#   level: "INFO"
+#   file: "/var/log/pathshield/multi-account-scan.log"
+# output:
+#   format: "json"
+#   output_file: "account-999999999999-results.json"
+
+# Security Audit
+# --------------
+# Comprehensive security audit configuration
+# aws:
+#   profile: "security-audit"
+#   region: "us-east-1"
+# logging:
+#   level: "INFO"
+#   file: "/var/log/pathshield/audit.log"
+#   verbose: true
+# output:
+#   format: "html"
+#   output_file: "security-audit-report.html"
+#   verbose: true
+# analysis:
+#   services: ["ec2", "lambda", "s3", "kms", "rds", "iam"]
+#   depth: 5
+#   include_metadata: true
+
+# Environment Variable Overrides
+# ==============================
+# Configuration can also be overridden using environment variables:
+#
+# - PATHSHIELD_AWS_PROFILE: Override AWS profile
+# - PATHSHIELD_AWS_REGION: Override AWS region
+# - PATHSHIELD_AWS_ROLE_ARN: Override role ARN to assume
+# - PATHSHIELD_LOGGING_LEVEL: Override logging level
+# - PATHSHIELD_LOGGING_VERBOSE: Override verbose flag
+# - PATHSHIELD_OUTPUT_FORMAT: Override output format
+#
+# Example:
+#   export PATHSHIELD_AWS_PROFILE=production
+#   export PATHSHIELD_LOGGING_LEVEL=DEBUG
+#   pathshield scan
+
+# Best Practices
+# ==============
+#
+# 1. Security:
+#    - Never commit this file with real credentials
+#    - Use IAM roles instead of access keys when possible
+#    - Apply least-privilege IAM policies
+#    - Store sensitive configuration in AWS Secrets Manager
+#
+# 2. Performance:
+#    - Start with depth=3 and increase if needed
+#    - Exclude services you don't use
+#    - Use regional scans for faster results
+#
+# 3. CI/CD:
+#    - Use SARIF format for GitHub Advanced Security integration
+#    - Store results as artifacts for historical analysis
+#    - Set appropriate timeouts for large environments
+#
+# 4. Monitoring:
+#    - Enable CloudTrail to log PathShield API calls
+#    - Set up alerts for failed scans
+#    - Review scan results regularly
+
+# Support
+# =======
+# For help and documentation:
+# - GitHub: https://github.com/pathshield/pathshield
+# - Issues: https://github.com/pathshield/pathshield/issues
+# - Documentation: README.md
